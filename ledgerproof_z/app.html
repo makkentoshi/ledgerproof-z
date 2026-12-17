@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LedgerProof Z</title>
+<style>__CSS__
+header{padding-bottom:64px}h1{max-width:12ch;font-size:clamp(40px,7.4vw,84px);margin-top:72px}.lead{max-width:44ch;margin-bottom:64px;text-shadow:0 0 14px #000,0 0 4px #000}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;background:radial-gradient(circle at 76% 30%,#000 0 90px,#F4B728 96px,#0000 260px)}
+body{background:none}html{background:var(--void)}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:999px;border:1px solid #3A4358;background:var(--card);padding:0 18px;cursor:pointer;font-weight:500}
+button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#0B0D14}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row.apart{justify-content:space-between}
+.card+.card{margin-top:16px}.card h2{margin:0 0 4px;font-size:22px}.hint{margin:0 0 14px;color:var(--mut)}
+.grid{width:100%;min-width:900px;margin:14px 0 4px;table-layout:fixed}.grid td{padding:5px 6px;vertical-align:middle}
+.grid th{padding:4px 12px}.grid input{width:100%;height:40px;border:1px solid transparent;border-radius:10px;background:var(--soft);padding:0 10px;text-overflow:ellipsis}
+.grid input:hover{border-color:#4A546C}.grid .mono{font:13px ui-monospace,Consolas,monospace}
+.grid .why{padding:0 12px 10px;border:0;color:var(--mut);font-size:15px}
+.grid button{min-height:40px;padding:0 12px;border-color:transparent;background:none;color:var(--bad)}.grid button:hover{background:var(--badb)}
+#go{background:var(--gold);border-color:var(--gold);color:#141005;font-weight:600;padding:0 28px;min-height:52px;font-size:18px}#go:hover{background:#FFCB4D}#go:disabled{opacity:.6}
+#error{background:var(--badb);color:#FFC2C8;border-radius:14px;padding:14px 18px;margin-top:16px;white-space:pre-line;overflow-wrap:anywhere}
+#missing{margin:10px 0 0;font-weight:600;color:var(--bad)}
+iframe{display:block;width:100%;border:1px solid var(--line);border-radius:22px;background:var(--void);margin-top:16px;min-height:600px}
+#verdict{min-height:64vh;display:flex;flex-direction:column;justify-content:center}
+#said{font-size:clamp(44px,8vw,92px);letter-spacing:-.045em;line-height:1;max-width:9ch;margin:0 0 18px;text-shadow:0 0 24px #000}#why{margin:0}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+label.file{display:inline-flex;align-items:center;min-height:44px;border-radius:999px;border:1px solid #3A4358;padding:0 18px;cursor:pointer;font-weight:500;position:relative}
+label.file:hover{background:var(--soft)}label.file:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style></head><body><canvas id="sky" aria-hidden="true"></canvas>
+<header><div class="bar"><b>LedgerProof Z</b><span>Runs on this computer. Nothing is uploaded to the internet.</span></div>
+<h1>Try to hide a payment.</h1>
+<p class="lead">You are the treasurer. Delete a row, change an amount, or invent a cost. The program compares your report with the shielded Zcash wallet.</p>
+<section class="card" aria-labelledby="w"><div class="row apart"><div><h2 id="w">Wallet</h2>
+<p class="hint" id="walletinfo" style="margin:0"></p></div>
+<div class="row"><button id="useexample" aria-pressed="true">Invented example</button>
+<button id="usetestnet" aria-pressed="false">Real testnet wallet</button>
+<label class="file">Open a view-only wallet<input type="file" id="walletfile" accept=".db"></label></div></div></section>
+<section class="card" aria-labelledby="r"><h2 id="r">Spending report</h2>
+<p class="hint">Edit any cell, or start from one of these.</p>
+<div class="row" id="presets"></div>
+<div class="wide"><table class="grid" id="grid"><colgroup><col style="width:13%"><col style="width:17%"><col style="width:19%"><col style="width:13%"><col style="width:15%"><col style="width:13%"><col style="width:10%"></colgroup>
+<thead><tr><th>Date</th><th>Payee</th><th>Address</th><th>Amount</th><th>Memo</th><th>Verdict</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="missing" hidden></p>
+<div class="row apart" style="margin-top:14px"><div class="row"><button id="add">Add a row</button>
+<label class="file">Open a CSV report<input type="file" id="csvfile" accept=".csv,text/csv"></label></div>
+<button id="go">Check the report</button></div>
+<div id="error" role="alert" hidden></div></section></header>
+<main id="result" tabindex="-1" hidden><div id="verdict"><h2 id="said"></h2><p class="lead" id="why"></p></div>
+<div class="row apart"><div class="row"><button id="seefull" aria-pressed="true">The auditor sees</button>
+<button id="seepublic" aria-pressed="false">Everyone else sees</button></div><button id="save">Save this page</button></div>
+<iframe id="page" title="Audit page" sandbox="allow-same-origin"></iframe></main>
+<footer><span role="status" id="status" class="sr"></span></footer>
+<script nonce="__NONCE__">{
+const REPORTS = __REPORTS__, TOKEN = "__TOKEN__", COLS = ["date","payee","address","amount_zec","memo","txid"];
+const LABEL = {UNDECLARED:"Undeclared",CONTRADICTED:"Contradicted",NOT_FOUND:"Not found",UNEXPLAINED:"Unexplained",AMBIGUOUS:"Ambiguous",PROVEN:"Proven"};
+const TONE = {PROVEN:"ok",AMBIGUOUS:"warn",UNEXPLAINED:"warn"};
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// The sky: light rays bend around a black hole (Schwarzschild metric) and cross a gas disk.
+// The disk turns red when the audit finds a lie.
+const FRAGMENT = `precision highp float; uniform vec2 size, hole; uniform float time, zoom, lie, win;
+float hash(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+vec3 stars(vec3 d){ vec3 c = floor(d * 240.); float h = hash(c), b = smoothstep(.9965, 1., h) * smoothstep(.5, .1, length(fract(d * 240.) - .5));
+  float dust = noise(d * 3.) * noise(d * 7. + 4.); return vec3(b) * 1.6 + vec3(.05, .045, .12) * dust * dust * 2.; }
+vec3 disk(vec3 p, float r, vec3 ray){ float a = time * .22, c = cos(a), s = sin(a); vec2 q = mat2(c, -s, s, c) * p.xz;
+  float gas = noise(vec3(q * 1.1, r * 2.2)) * .6 + noise(vec3(q * .5, r * 7.)) * .6;
+  float light = smoothstep(2.5, 3.3, r) * smoothstep(9.5, 4., r) * (.25 + gas * gas);
+  float speed = dot(normalize(vec3(-p.z, 0, p.x)), ray) * sqrt(.5 / r); light *= pow(1. / (1. + speed), 4.);
+  float heat = smoothstep(8., 2.6, r);
+  vec3 gold = mix(vec3(.75, .28, .05), vec3(1., .86, .6), heat), red = mix(vec3(.6, .02, .06), vec3(1., .42, .4), heat), calm = mix(vec3(.1, .5, .34), vec3(.85, 1., .9), heat);
+  return mix(mix(gold, red, lie), calm, win) * light * 2.1; }
+void main(){ vec2 uv = (gl_FragCoord.xy - hole * size) / zoom; float t = -.2; uv = mat2(cos(t), -sin(t), sin(t), cos(t)) * uv;
+  float tilt = .13; vec3 p = vec3(0, sin(tilt), -cos(tilt)) * 22., f = -normalize(p), right = vec3(1, 0, 0), up = cross(f, right);
+  vec3 v = normalize(f * 2.2 + right * uv.x + up * uv.y), color = vec3(0); vec3 m = cross(p, v); float h2 = dot(m, m), seen = 1.; bool in_hole = false;
+  for (int i = 0; i < 150; i++) { float r = length(p); if (r < 1.) { in_hole = true; break; } if (r > 24. && dot(p, v) > 0.) break;
+    float dt = clamp(r * .1, .06, 1.6); vec3 last = p; v += -1.5 * h2 * p / pow(r, 5.) * dt; p += v * dt;
+    if (last.y * p.y < 0.) { vec3 hit = mix(last, p, last.y / (last.y - p.y)); float d = length(hit);
+      if (d > 2.5 && d < 9.5) { vec3 glow = disk(hit, d, normalize(v)); color += glow * seen; seen *= 1. - clamp(glow.r * .6, 0., .8); } } }
+  if (!in_hole) color += stars(normalize(v)) * seen;
+  gl_FragColor = vec4(1. - exp(-color * 1.25), 1); }`;
+const feel = {lie: 0, win: 0, toLie: 0, toWin: 0};
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let paint = () => {};
+function mood(kind) { feel.toLie = +(kind === 1); feel.toWin = +(kind === 2); if (still.matches) { feel.lie = feel.toLie; feel.win = feel.toWin; paint(); } }
+(() => {
+  const canvas = $("sky"), gl = canvas.getContext("webgl", {antialias: false, powerPreference: "low-power"}); if (!gl) return;
+  const program = gl.createProgram();
+  for (const [kind, code] of [[gl.VERTEX_SHADER, "attribute vec2 at; void main(){ gl_Position = vec4(at, 0, 1); }"], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+    const shader = gl.createShader(kind); gl.shaderSource(shader, code); gl.compileShader(shader); gl.attachShader(program, shader); }
+  gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return; gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(program, 0, "at"); gl.vertexAttribPointer(gl.getAttribLocation(program, "at"), 2, gl.FLOAT, false, 0, 0);
+  const at = name => gl.getUniformLocation(program, name), U = Object.fromEntries(["size","hole","time","zoom","lie","win"].map(n => [n, at(n)]));
+  let last = 0;
+  paint = (now = 0) => {
+    const scale = Math.min(1, 960 / innerWidth), w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale), small = innerWidth < 760;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+    gl.uniform2f(U.size, w, h); gl.uniform2f(U.hole, small ? .84 : .79, small ? .8 : .69); gl.uniform1f(U.zoom, (small ? 300 : Math.min(500, innerWidth * .4)) * scale);
+    gl.uniform1f(U.time, now / 1000); gl.uniform1f(U.lie, feel.lie); gl.uniform1f(U.win, feel.win); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const loop = now => { requestAnimationFrame(loop); if (still.matches || now - last < 32) return; last = now;
+    feel.lie += (feel.toLie - feel.lie) * .06; feel.win += (feel.toWin - feel.win) * .06; paint(now); };
+  paint(); requestAnimationFrame(loop); addEventListener("resize", () => paint(last));
+})();
+let rows = [], raw = null, wallet = "example", pages = null, view = "full", run = 0;
+
+function parse(text) {
+  const out = [[""]]; let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], line = out[out.length - 1];
+    if (quoted) { if (c !== '"') line[line.length - 1] += c; else if (text[i + 1] === '"') { line[line.length - 1] += c; i++; } else quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === ",") line.push("");
+    else if (c === "\n") out.push([""]);
+    else if (c !== "\r") line[line.length - 1] += c;
+  }
+  return out.filter(line => line.length > 1 || line[0]);
+}
+const cell = v => /[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
+const csv = () => raw ?? [COLS, ...rows.map(r => COLS.map(c => r[c] || ""))].map(r => r.map(cell).join(",")).join("\n") + "\n";
+
+function edited() { raw = null; forget(); }
+function forget() {
+  run++; pages = null; mood(0); $("result").hidden = $("error").hidden = $("missing").hidden = true;
+  for (const b of $("presets").children) b.setAttribute("aria-pressed", "false");
+  for (const t of document.querySelectorAll(".verdict")) t.replaceChildren();
+  for (const t of document.querySelectorAll(".why")) t.parentNode.remove();
+}
+function draw() {
+  $("rows").replaceChildren(...rows.map((row, i) => {
+    const input = c => { const e = el("input", {value: row[c] || "", className: c === "address" ? "mono" : "", spellcheck: false, title: c === "address" ? row[c] || "" : ""});
+      e.setAttribute("aria-label", `${c.replace("_zec", "")}, row ${i + 1}`); e.oninput = () => { row[c] = e.value; edited(); }; return el("td", {}, e); };
+    const drop = el("button", {textContent: "Delete"}); drop.setAttribute("aria-label", `Delete row ${i + 1}`);
+    drop.onclick = () => { rows.splice(i, 1); edited(); draw(); $("go").focus({preventScroll: true}); };
+    return el("tr", {}, ...["date","payee","address","amount_zec","memo"].map(input), el("td", {className: "verdict"}), el("td", {}, drop));
+  }));
+}
+function open(text) {
+  const [head = [], ...body] = parse(text.replace(/^\uFEFF/, ""));
+  const names = head.map(h => h.trim()); forget(); raw = text;
+  rows = body.map(r => Object.fromEntries(names.map((n, i) => [n, (r[i] ?? "").trim()])));
+  draw();
+}
+function fail(message) { $("error").textContent = message; $("error").hidden = false; $("status").textContent = ""; }
+async function send(path, body) {
+  let answer;
+  try { answer = await fetch(path, {method: "POST", headers: {"X-Token": TOKEN}, body}); }
+  catch { throw new Error("The program has stopped. Start it again and reload this page."); }
+  const data = await answer.json();
+  if (!answer.ok) throw new Error(data.error);
+  return data;
+}
+function show(which) {
+  view = which; $("page").srcdoc = pages[which];
+  $("seefull").setAttribute("aria-pressed", which === "full"); $("seepublic").setAttribute("aria-pressed", which === "public");
+}
+const fit = () => { const d = $("page").contentDocument; if (d?.body) $("page").style.height = d.body.scrollHeight + 4 + "px"; };
+$("page").onload = fit; addEventListener("resize", fit);
+
+$("go").onclick = async () => {
+  const mine = ++run; $("go").disabled = true; $("go").textContent = "Checking"; $("error").hidden = true;
+  try {
+    const got = await send("/check", JSON.stringify({wallet, report: csv()}));
+    if (mine !== run) return;
+    pages = got; document.querySelectorAll(".why").forEach(t => t.parentNode.remove());
+    const lines = [...$("rows").children];
+    got.rows.forEach(([verdict, reason], i) => { if (!lines[i]) return;
+      lines[i].querySelector(".verdict").replaceChildren(el("span", {className: `tag ${TONE[verdict] || "bad"}`, textContent: LABEL[verdict]}));
+      if (verdict !== "PROVEN") lines[i].after(el("tr", {}, el("td", {colSpan: 7, className: "why", textContent: reason[0].toUpperCase() + reason.slice(1) + "."}))); });
+    $("missing").hidden = !got.missing;
+    $("missing").textContent = `${got.missing} left the wallet and is not in this report.`;
+    mood(got.clean ? 2 : 1); $("result").hidden = false; show("full");
+    $("said").textContent = got.clean ? "The report matches." : wallet in REPORTS ? "You were caught." : "The report does not match.";
+    $("why").textContent = got.clean ? "Every payment this wallet made is in the report, and the balance adds up."
+      : got.missing ? `${got.missing} left the wallet and is not in this report.` : "At least one row does not match what the wallet really paid.";
+    $("status").textContent = `${$("said").textContent} ${$("why").textContent}`;
+    $("result").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  } catch (e) { if (mine === run) fail(e.message); }
+  finally { $("go").disabled = false; $("go").textContent = "Check the report"; }
+};
+$("seefull").onclick = () => show("full"); $("seepublic").onclick = () => show("public");
+$("save").onclick = () => { const url = URL.createObjectURL(new Blob([pages[view]], {type: "text/html"}));
+  el("a", {href: url, download: `ledgerproof-${view}.html`}).click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+$("add").onclick = () => { rows.push({}); edited(); draw(); $("rows").lastChild.querySelector("input").focus(); };
+$("csvfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (f) open(await f.text()); };
+
+const ABOUT = {example: "Example treasury with invented data.", testnet: "Real shielded payments on Zcash testnet, read with a viewing key. The coins have no value."};
+function press() { $("useexample").setAttribute("aria-pressed", wallet === "example"); $("usetestnet").setAttribute("aria-pressed", wallet === "testnet"); }
+function useBuiltIn(name) { wallet = name; press(); $("presets").hidden = false; $("walletinfo").textContent = ABOUT[name]; preset("Honest"); }
+function preset(name) { open(REPORTS[wallet][name]); for (const b of $("presets").children) b.setAttribute("aria-pressed", b.textContent === name); }
+for (const name of Object.keys(REPORTS.example)) $("presets").append(el("button", {textContent: name, onclick: () => preset(name)}));
+$("useexample").onclick = () => useBuiltIn("example"); $("usetestnet").onclick = () => useBuiltIn("testnet");
+$("walletfile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  forget(); $("walletinfo").textContent = "Reading the wallet";
+  try { const got = await send("/wallet", f); wallet = got.id; $("presets").hidden = true; press();
+    $("walletinfo").textContent = `${f.name}: ${got.network}net, blocks ${got.blocks[0]} to ${got.blocks[1]}. Open its report below.`; rows = []; raw = null; draw(); }
+  catch (err) { useBuiltIn("example"); fail(err.message); }
+};
+useBuiltIn("example");
+}</script></body></html>
