@@ -131,7 +131,7 @@ Design, viewing-key test on testnet, matching, both pages, evals and the web pag
 
 ## Use of AI
 
-Claude Code wrote most of the code, tests and documents. Gemini was used for research and criticism of the idea. My own part: I chose the problem and the direction, set the rules the program must keep (the viewing key never leaves the computer; the public page never shows a name, an address or a memo), approved the testnet wallet and the repository contents, and reviewed the results.
+Claude Code wrote most of the code, tests and documents. Gemini was used for research and criticism of the idea. My own part: the idea is mine. I did the research, and I set up and connected the Zcash wallet myself. I set the direction and approved what went into the repository.
 
 ## Earlier work and licenses
 
