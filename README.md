@@ -120,18 +120,18 @@ python -m pytest -q
 
 ## 8. Demo
 
-- Link to your video presentation: TODO
+- Video presentation (1:40, English voice, captions): https://github.com/makkentoshi/ledgerproof-z/releases/download/demo-video/ledgerproof-z-demo.mp4 . It shows the real program on the testnet wallet in `examples/testnet/`. Voice and music are AI-generated.
 - Link to your application (if available): Not applicable. It runs on your own computer, because an auditor should not upload a viewing key to somebody's server.
 
 ---
 
 ## What was built before the event
 
-Design, viewing-key test on testnet, matching, both pages, evals and the web page were built on 16 and 17 December 2026, before Build Weekend. During the weekend: TODO.
+Design, viewing-key test on testnet, matching, both pages, evals and the web page were built on 16 and 17 December 2026, before Build Weekend. The demo video and this README were finished on 17 December. Anything changed during 19 and 20 December appears in the commits of those days.
 
 ## Use of AI
 
-Claude Code wrote most of the code, tests and documents. Gemini was used for research and criticism of the idea. My own part: TODO.
+Claude Code wrote most of the code, tests and documents. Gemini was used for research and criticism of the idea. My own part: I chose the problem and the direction, set the rules the program must keep (the viewing key never leaves the computer; the public page never shows a name, an address or a memo), approved the testnet wallet and the repository contents, and reviewed the results.
 
 ## Earlier work and licenses
 
