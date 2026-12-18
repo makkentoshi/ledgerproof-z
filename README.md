@@ -120,7 +120,7 @@ python -m pytest -q
 
 ## 8. Demo
 
-- Video presentation (1:40, English voice, captions): https://github.com/makkentoshi/ledgerproof-z/releases/download/demo-video/ledgerproof-z-demo.mp4 . It shows the real program on the testnet wallet in `examples/testnet/`. Voice and music are AI-generated.
+- Video presentation (1:40, English voice, captions): https://github.com/makkentoshi/ledgerproof-z/blob/main/demo/ledgerproof-z-demo.mp4 . It shows the real program on the testnet wallet in `examples/testnet/`. Voice and music are AI-generated.
 - Link to your application (if available): Not applicable. It runs on your own computer, because an auditor should not upload a viewing key to somebody's server.
 
 ---
