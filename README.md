@@ -9,12 +9,20 @@ python -m evals                # 20 tricks and 600 random treasuries, about 20 s
 
 Needs Python 3.11 or newer and nothing else: no packages, no wallet, no coins, no internet.
 
+**Check the real testnet wallet in one command.** The wallet in `examples/testnet/` holds real shielded testnet payments (transaction ids in section 3).
+
+```bash
+python -m ledgerproof_z examples/testnet/watch.db examples/testnet/honest.csv --out result   # matches, exit code 0
+python -m ledgerproof_z examples/testnet/watch.db examples/testnet/hidden.csv --out result   # 0.015 TAZ hidden: caught, exit code 1
+```
+
 Category: **Records & Verification**
 
 ## 1. Team
 
 - Name: makkentoshi
 - Role: solo developer
+- Earlier win: [LedgerProof](https://github.com/makkentoshi/ledgerproof), my previous project, won **Best Overall Result and 1st place in the Everyday track** at Claude Code Build Day Astana (2 December 2026). LedgerProof Z takes its idea, proving money records against evidence, to shielded Zcash.
 
 ## 2. Project Description
 
@@ -135,6 +143,6 @@ Claude Code wrote most of the code, tests and documents. Gemini was used for res
 
 ## Earlier work and licenses
 
-- The idea grows out of [LedgerProof](https://github.com/makkentoshi/ledgerproof), my earlier project that checks financial documents. No code was copied from it.
+- The idea grows out of [LedgerProof](https://github.com/makkentoshi/ledgerproof), my earlier project that checks financial documents (Best Overall, Claude Code Build Day Astana 2026). No code was copied from it.
 - Zkool is a separate program and is not included here. The test vectors come from `zcash/zcash-test-vectors`.
 - License: MIT, see [LICENSE](LICENSE).
