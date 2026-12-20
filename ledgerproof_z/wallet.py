@@ -124,6 +124,15 @@ def load(con, start=None, end=None):
         received[tx] += value
         if diversifier:
             notes[tx, pool, value, bytes(diversifier)] += 1
+    # A spend must use up one of this wallet's notes, for exactly the note's value.
+    # Otherwise somebody edited the file to make money disappear.
+    broken = con.execute(
+        """SELECT count(*) FROM spends s LEFT JOIN notes n ON n.id_note = s.id_note
+           WHERE s.account = ? AND (n.id_note IS NULL OR s.value != -n.value)""", (account,)
+    ).fetchone()[0]
+    if broken:
+        raise ValueError(f"the wallet database does not add up ({broken} spends do not match a note): "
+                         "make the view-only wallet yourself from the viewing key")
     for tx, value in con.execute(
         """SELECT s.tx, s.value FROM spends s JOIN notes n ON n.id_note = s.id_note
            WHERE s.account = ? AND n.id_asset IS NULL""", (account,)

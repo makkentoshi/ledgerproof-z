@@ -109,6 +109,8 @@ python -m pytest -q
 
 ### Trust and safety
 
+Full threat model with the test behind each line: [SECURITY.md](SECURITY.md).
+
 | Risk | What the program does |
 |---|---|
 | Somebody gives a wallet that can spend | Refuses it, and the web page deletes its uploaded copy |
@@ -117,6 +119,7 @@ python -m pytest -q
 | A memo or payee name with HTML or control characters | Escapes it. The report pages have no scripts and load nothing |
 | Another web site tries to reach the local page | Listens on this computer only and checks the host name and a secret token |
 | Private data on the public page | The public page is built from a short list of allowed facts. Tests search it for private values |
+| The treasurer edits the wallet file to hide a payment | Each spending transaction must add up (notes spent = change + payments + fee), and each spend must use up a real note for its exact value. Edits are flagged or the file is refused (`tests/test_tampering.py`) |
 
 ## 7. Project Limitations
 

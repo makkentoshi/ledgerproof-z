@@ -30,7 +30,7 @@ def site(tmp_path):
         con.close()
         return answer.status, data, dict(answer.getheaders())
 
-    ask.token, ask.folder = "", folder
+    ask.token, ask.folder, ask.host = "", folder, f"127.0.0.1:{server.server_port}"
     ask.token = re.search(r'TOKEN = "([^"]+)"', ask("GET", "/")[1])[1]
     yield ask
     server.shutdown()
@@ -68,6 +68,20 @@ def test_other_sites_cannot_use_the_server(site):
     assert site("POST", "/check", "{}", host="evil.example:80")[0] == 403
     assert site("POST", "/check", "{}", token=None)[0] == 403
     assert site("POST", "/check", "{}", token="wrong")[0] == 403
+
+
+def test_oversized_upload_is_refused_before_reading(site):
+    assert _huge(site) == 413
+
+
+def _huge(site):
+    """Announce 1 GB but send nothing: the server must answer 413 without waiting for the body."""
+    import socket
+    host = re.search(r"127\.0\.0\.1:(\d+)", site.host)[1]
+    with socket.create_connection(("127.0.0.1", int(host)), timeout=5) as sock:
+        sock.sendall((f"POST /wallet HTTP/1.1\r\nHost: 127.0.0.1:{host}\r\nX-Token: {site.token}\r\n"
+                      "Content-Length: 1000000000\r\n\r\n").encode())
+        return int(sock.recv(64).split()[1])
 
 
 def test_bad_input_gets_a_clear_answer(site):
