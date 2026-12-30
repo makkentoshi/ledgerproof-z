@@ -1,4 +1,4 @@
-"""A treasurer edits the wallet file before handing it over. Every edit must break the audit.
+"""A treasurer edits the wallet file before handing it over. Edits that move money must break the audit.
 
 Each spending transaction must add up: notes spent = change received + payments + fee.
 Editing a payment without also forging the wallet's own notes leaves a gap that shows.
@@ -63,11 +63,37 @@ def test_moving_a_payment_to_another_address_is_caught(forged):
     assert not is_clean(findings, wallet)
 
 
-def test_raising_the_fee_to_hide_a_payment_is_caught(forged):
-    db = forged(f"DELETE FROM outputs WHERE value = {CONSULTANT}",
-                "UPDATE transactions SET fee = fee + 1 WHERE fee > 0")
+def test_hiding_a_whole_payment_in_the_fee_is_caught(forged):
+    """Found by a Build Weekend judge: the books balance, but no wallet pays a fee like this."""
+    db = forged(f"UPDATE transactions SET fee = fee + {CONSULTANT} "
+                f"WHERE id_tx = (SELECT tx FROM outputs WHERE value = {CONSULTANT})",
+                f"DELETE FROM outputs WHERE value = {CONSULTANT}")
     findings, wallet = check(db, EXAMPLE / "hidden.csv")
     assert not is_clean(findings, wallet)
+    assert wallet.unexplained > 0.99 * CONSULTANT
+    assert [f.verdict for f in findings if f.verdict != PROVEN] == [UNEXPLAINED]
+
+
+def test_an_ordinary_or_generous_fee_is_not_accused(forged):
+    db = forged("UPDATE transactions SET fee = 10000 WHERE id_tx = 5",
+                "UPDATE notes SET value = value - 8000 WHERE tx = 5 AND value = 300000")
+    findings, wallet = check(db, EXAMPLE / "honest.csv")
+    assert is_clean(findings, wallet)
+
+
+def test_known_limit_payee_edited_in_the_file_and_in_the_report(forged, tmp_path):
+    """Not caught, and SECURITY.md says so. Only a wallet built from the chain settles who was paid."""
+    db = forged("UPDATE outputs SET address = (SELECT address FROM outputs WHERE value = 1000000) "
+                f"WHERE value = {CONSULTANT}")
+    with closing(sqlite3.connect(db)) as con:
+        payee, = con.execute(f"SELECT address FROM outputs WHERE value = {CONSULTANT}").fetchone()
+    lines = (EXAMPLE / "honest.csv").read_text(encoding="utf-8").splitlines()
+    cells = [line.split(",") for line in lines]
+    row, = [c for c in cells if c[3] == "0.015"]
+    row[2] = payee
+    report = tmp_path / "report.csv"
+    report.write_text("\n".join(map(",".join, cells)), encoding="utf-8")
+    assert is_clean(*check(db, report))
 
 
 def test_deleting_a_whole_transaction_is_refused(forged):

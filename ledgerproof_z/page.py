@@ -12,7 +12,7 @@ LABELS = {
     UNDECLARED: ("Undeclared", "Money left the wallet. The report does not mention it."),
     CONTRADICTED: ("Contradicted", "The payment exists, but the report describes it wrongly."),
     NOT_FOUND: ("Not found", "The report lists a payment the wallet did not make."),
-    UNEXPLAINED: ("Unexplained", "Money left, but this key cannot read who received it."),
+    UNEXPLAINED: ("Unexplained", "Money left with no readable recipient, or as a fee far above the standard."),
     AMBIGUOUS: ("Ambiguous", "Several equal payments fit. The program does not guess."),
     PROVEN: ("Proven", "The report and the wallet agree."),
 }

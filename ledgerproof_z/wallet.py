@@ -8,6 +8,7 @@ from datetime import date, datetime, timezone
 from . import address
 
 NETWORKS = {"0": "main", "1": "test"}
+FEE_PER_ACTION = 5000  # ZIP 317, the standard fee rule. The smallest transaction counts as two actions.
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class Output:
 
 @dataclass(frozen=True)
 class Gap:
-    """Money that left in a transaction and that no readable output explains."""
+    """Money that left in a transaction and that no readable output or normal fee explains."""
 
     txid: str
     height: int
@@ -169,10 +170,18 @@ def load(con, start=None, end=None):
             item = Output(id_output, txid, height, day, text, receivers, value, memo.strip(), own)
             (internal if own else readable).append(item)
 
+    # Anything above the standard fee is not accepted as a fee: a payment could be hidden there.
+    # Counting every spend, output and note gives a limit no lower than the rule, so honest fees pass.
+    actions = Counter()
+    for table in ("spends", "outputs", "notes"):
+        actions.update(dict(con.execute(
+            f"SELECT tx, count(*) FROM {table} WHERE account = ? GROUP BY tx", (account,))))
+    fees = {tx: min(txs[tx][3], FEE_PER_ACTION * max(2, actions[tx])) for tx in spent}
+
     gaps = []
     for tx in spent:
-        txid, height, day, fee = txs[tx]
-        gap = spent[tx] - received[tx] - out_by_tx[tx] - fee
+        txid, height, day, _ = txs[tx]
+        gap = spent[tx] - received[tx] - out_by_tx[tx] - fees[tx]
         if gap and inside(tx):
             gaps.append(Gap(txid, height, day, gap))
 
@@ -197,7 +206,7 @@ def load(con, start=None, end=None):
         opening=sum(received[tx] - spent[tx] for tx in before),
         received=sum(received[tx] for tx in period if tx not in spent),
         sent=sum(out_by_tx[tx] for tx in period),
-        fees=sum(txs[tx][3] for tx in period if tx in spent),
+        fees=sum(fees[tx] for tx in period if tx in spent),
         closing=sum(received[tx] - spent[tx] for tx in until),
         key_id=_key_id(con, account),
         block_hash=bytes(tip[0])[::-1].hex() if tip else "not stored in the wallet",

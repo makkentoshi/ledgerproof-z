@@ -122,7 +122,7 @@ def audit(rows, wallet):
         findings.append(Finding(UNDECLARED, "money left the wallet and the report does not mention it",
                                 None, (output,), output.zats, output.txid))
     for gap in gaps:
-        findings.append(Finding(UNEXPLAINED, "money left, but this key cannot read who received it",
+        findings.append(Finding(UNEXPLAINED, "money left with no readable recipient, or as a fee far above the standard",
                                 None, (), gap.zats, gap.txid))
     return sorted(findings, key=lambda f: (VERDICTS.index(f.verdict), f.row.line if f.row else 0))
 
