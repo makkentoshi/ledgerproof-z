@@ -9,7 +9,7 @@ so every input they control is treated as hostile: the report, the wallet file a
 |---|---|---|
 | Leave a payment out of the report | UNDECLARED, with block, address, memo and txid | evals, `tests/test_audit.py` |
 | Change an amount or an address in the report | CONTRADICTED, down to one zatoshi | evals |
-| Change a date in the report | Still PROVEN when address and amount match; the full page shows both dates | `tests/test_audit.py` |
+| Change a date in the report | Still PROVEN when address and amount match; the full page shows both dates | `tests/test_tampering.py` |
 | Claim one payment twice, or invent one | NOT_FOUND | evals |
 | Pay yourself and call it a contractor | CONTRADICTED: the address belongs to the treasury | evals |
 | Hide a payment among equal payments | AMBIGUOUS, never a false PROVEN | evals, brute-force test of the matching |

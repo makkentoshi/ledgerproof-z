@@ -121,3 +121,12 @@ def test_spend_of_a_note_that_does_not_exist_is_refused(forged):
     db = forged("UPDATE spends SET id_note = 999 WHERE id_note = (SELECT min(id_note) FROM spends)")
     with pytest.raises(ValueError, match="does not add up"):
         check(db, EXAMPLE / "hidden.csv")
+
+
+def test_a_wrong_date_is_shown_but_not_accused(tmp_path):
+    report = tmp_path / "report.csv"
+    report.write_text((EXAMPLE / "honest.csv").read_text(encoding="utf-8").replace("2026-12-16", "2026-11-01"),
+                      encoding="utf-8")
+    findings, wallet = check(EXAMPLE / "watch.db", report)
+    assert is_clean(findings, wallet)
+    assert all("paid on 2026-12-16, report says 2026-11-01" in f.reason for f in findings)
